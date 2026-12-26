@@ -1,52 +1,14 @@
-import { Helmet } from "react-helmet-async";
-import SEO from "../components/SEO";
+import TireView from "../components/TireView";
 import { ASPECTS, RIMS, WIDTHS } from "../constants/appData";
-import {
-  BUSINESS_ADDRESS,
-  BUSINESS_DISPLAY_PHONE,
-  BUSINESS_EMAIL,
-  BUSINESS_GEO,
-  BUSINESS_LEGAL_NAME,
-  BUSINESS_PHONE,
-  pageUrls,
-  seoPages,
-} from "../constants/seoData";
+import { BUSINESS_DISPLAY_PHONE, pagePaths } from "../constants/seoData";
 
-export default function HomePage({ tiresLength, search, setSearch, setActiveSearch, setPage, isLoading }) {
-  const localBusinessSchema = {
-    "@context": "https://schema.org",
-    "@type": "AutoRepair",
-    name: BUSINESS_LEGAL_NAME,
-    url: pageUrls.home,
-    telephone: BUSINESS_PHONE,
-    email: BUSINESS_EMAIL,
-    address: {
-      "@type": "PostalAddress",
-      ...BUSINESS_ADDRESS,
-    },
-    openingHours: ["Mo-Fr 08:00-18:00", "Sa 08:00-14:00"],
-    geo: {
-      "@type": "GeoCoordinates",
-      latitude: BUSINESS_GEO.latitude,
-      longitude: BUSINESS_GEO.longitude,
-    },
-    priceRange: "€€",
-    areaServed: "Athens",
-    sameAs: [],
-  };
-
+export default function HomePage({ tiresLength, search, setSearch, onSearch, setPage, isLoading, onNavigate }) {
   return (
-    <>
-      <SEO {...seoPages.home} />
-      <Helmet>
-        <script type="application/ld+json">{JSON.stringify(localBusinessSchema)}</script>
-      </Helmet>
-
+    <main id="main-content" className="original-home">
       <section className="hero">
         <div className="hero-bg" />
-        <div className="tire-ring" />
         <div className="hero-content">
-          <div className="badge">🏎 ΕΜΠΟΡΙΟ & SERVICE από το 1998</div>
+          <div className="badge">ΕΜΠΟΡΙΟ & SERVICE από το 1998</div>
           <h1>
             ΒΟΥΛΚΑΝΙΖΑΤΕΡ
             <br />
@@ -59,12 +21,12 @@ export default function HomePage({ tiresLength, search, setSearch, setActiveSear
             Βρείτε το ιδανικό ελαστικό για το όχημά σας. Τεράστια επιλογή από τις κορυφαίες
             μάρκες, σε ανταγωνιστικές τιμές.
           </p>
-          <div className="search-card">
-            <h2>🔍 Αναζήτηση με διαστάσεις ελαστικού</h2>
+          <form className="search-card" onSubmit={onSearch}>
+            <h2>Αναζήτηση με διαστάσεις ελαστικού</h2>
             <div className="search-row">
               <div className="field">
-                <label>Πλάτος (mm)</label>
-                <select value={search.width} onChange={(e) => setSearch((s) => ({ ...s, width: e.target.value }))}>
+                <label htmlFor="finder-width">Πλάτος (mm)</label>
+                <select id="finder-width" value={search.width} onChange={(e) => setSearch((s) => ({ ...s, width: e.target.value }))}>
                   <option value="">π.χ. 225</option>
                   {WIDTHS.map((w) => (
                     <option key={w}>{w}</option>
@@ -72,9 +34,9 @@ export default function HomePage({ tiresLength, search, setSearch, setActiveSear
                 </select>
               </div>
               <div className="field">
-                <label>Σχέση ύψους (%)</label>
+                <label htmlFor="finder-aspect">Σχέση ύψους (%)</label>
                 <select
-                  value={search.aspect}
+                  id="finder-aspect" value={search.aspect}
                   onChange={(e) => setSearch((s) => ({ ...s, aspect: e.target.value }))}
                 >
                   <option value="">π.χ. 45</option>
@@ -84,8 +46,8 @@ export default function HomePage({ tiresLength, search, setSearch, setActiveSear
                 </select>
               </div>
               <div className="field">
-                <label>Διάμετρος (ίντσες)</label>
-                <select value={search.rim} onChange={(e) => setSearch((s) => ({ ...s, rim: e.target.value }))}>
+                <label htmlFor="finder-rim">Διάμετρος (ίντσες)</label>
+                <select id="finder-rim" value={search.rim} onChange={(e) => setSearch((s) => ({ ...s, rim: e.target.value }))}>
                   <option value="">π.χ. 17</option>
                   {RIMS.map((r) => (
                     <option key={r} value={r}>
@@ -94,18 +56,13 @@ export default function HomePage({ tiresLength, search, setSearch, setActiveSear
                   ))}
                 </select>
               </div>
-              <button
-                className="search-btn"
-                onClick={() => {
-                  setActiveSearch({ ...search, rim: search.rim.replace(/^R/i, "") });
-                  setPage("products");
-                }}
-              >
+              <button className="search-btn" type="submit">
                 ΑΝΑΖΗΤΗΣΗ
               </button>
             </div>
-          </div>
+          </form>
         </div>
+        <TireView />
         <div className="stats">
           <div className="stat">
             <div className="stat-num">{isLoading ? "..." : `${tiresLength}+`}</div>
@@ -129,13 +86,32 @@ export default function HomePage({ tiresLength, search, setSearch, setActiveSear
       <section className="brands-section">
         <h2>Συνεργαζόμαστε με</h2>
         <div className="brands-row">
-          {["MICHELIN", "CONTINENTAL", "BRIDGESTONE", "PIRELLI", "GOODYEAR", "NOKIAN", "HANKOOK"].map(
-            (b) => (
-              <div key={b} className="brand-name-s">
-                {b}
-              </div>
-            ),
-          )}
+          {[
+            ["Michelin", "https://companieslogo.com/img/orig/ML.PA_BIG-32e0a987.png"],
+            ["Continental", "https://companieslogo.com/img/orig/CON.DE_BIG-3b63c3cd.png"],
+            ["Bridgestone", "https://upload.wikimedia.org/wikipedia/commons/6/6d/Bridgestone_logo.svg"],
+            ["Pirelli", "https://upload.wikimedia.org/wikipedia/commons/b/b9/Pirelli_-_logo_full_%28Italy%2C_1997%29.svg"],
+            ["Goodyear", "https://companieslogo.com/img/orig/GT_BIG-456f90fd.png"],
+            ["Nokian", "https://upload.wikimedia.org/wikipedia/commons/1/11/Nokian-Renkaat-Logo.svg"],
+            ["Hankook", "https://companieslogo.com/img/orig/161390.KS_BIG-3b8adbdb.png"],
+          ].map(([name, src]) => (
+            <div className="brand-logo" key={name}>
+              <img
+                src={src}
+                alt={name}
+                width="156"
+                height="60"
+                loading="lazy"
+                decoding="async"
+                referrerPolicy="no-referrer"
+                onError={(event) => {
+                  event.currentTarget.hidden = true;
+                  event.currentTarget.nextElementSibling.hidden = false;
+                }}
+              />
+              <span hidden>{name}</span>
+            </div>
+          ))}
         </div>
       </section>
 
@@ -377,6 +353,7 @@ export default function HomePage({ tiresLength, search, setSearch, setActiveSear
           </div>
           <div className="footer-col">
             <p className="footer-heading">Πλοήγηση</p>
+            <a href={pagePaths.guide} onClick={onNavigate}>Οδηγός ελαστικών</a>
             <button type="button" onClick={() => setPage("home")}>Αρχική</button>
             <button type="button" onClick={() => setPage("products")}>Προϊόντα</button>
             <button type="button" onClick={() => document.getElementById("services-section")?.scrollIntoView({ behavior: "smooth" })}>
@@ -392,6 +369,6 @@ export default function HomePage({ tiresLength, search, setSearch, setActiveSear
           <span className="footer-made">Αθήνα, Ελλάδα · {BUSINESS_DISPLAY_PHONE}</span>
         </div>
       </footer>
-    </>
+    </main>
   );
 }

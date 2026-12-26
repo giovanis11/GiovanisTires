@@ -53,7 +53,7 @@ export default function Header({ page, menuOpen, setMenuOpen, setPage, handleDas
             🔧 Διαχείριση
           </button>
         </div>
-        <button type="button" className={`hamburger ${menuOpen ? "open" : ""}`} onClick={() => setMenuOpen((o) => !o)}>
+        <button type="button" aria-label="Μενού" aria-expanded={menuOpen} className={`hamburger ${menuOpen ? "open" : ""}`} onClick={() => setMenuOpen((o) => !o)}>
           <span />
           <span />
           <span />

@@ -3,9 +3,7 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "rewrites": [
-    {
-      "source": "/products",
-      "destination": "/index.html"
-    }
+    { "source": "/products", "destination": "/products/index.html" },
+    { "source": "/blog/pote-allazoume-elastika", "destination": "/blog/pote-allazoume-elastika/index.html" }
   ]
 }

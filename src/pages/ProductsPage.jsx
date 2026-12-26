@@ -1,9 +1,12 @@
-import SEO from "../components/SEO";
-import { seoPages } from "../constants/seoData";
+import { BUSINESS_PHONE } from "../constants/seoData";
+import TireFinder from "../components/products/TireFinder";
 
 export default function ProductsPage({
   searchLabel,
-  setPage,
+  search,
+  setSearch,
+  onSearch,
+  onNavigate,
   chips,
   filteredProducts,
   sortBy,
@@ -16,29 +19,29 @@ export default function ProductsPage({
   clearAll,
   isLoading,
   dataError,
+  isPreview,
 }) {
   return (
-    <div className="products-page">
-      <SEO {...seoPages.products} />
+    <main className="products-page" id="main-content">
       <div className="products-topbar">
-        <button className="back-btn" onClick={() => setPage("home")}>
-          ← Πίσω
-        </button>
+        <a className="back-btn" href="/" onClick={onNavigate}>Αρχική</a>
         <h1 className="topbar-title">
-          ΕΛΑΣΤΙΚΑ {searchLabel && <span>{searchLabel}</span>}
+          Κατάλογος ελαστικών {searchLabel && <span>{searchLabel}</span>}
         </h1>
         <div className="topbar-right">
           <button className="mob-filter-btn" onClick={() => setSidebarOpen(true)}>
-            ⚙ Φίλτρα {chips.length > 0 && `(${chips.length})`}
+            Φίλτρα {chips.length > 0 && `(${chips.length})`}
           </button>
-          <span className="topbar-count">{filteredProducts.length} αποτελέσματα</span>
-          <select className="sort-select" value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
+          <select aria-label="Ταξινόμηση" className="sort-select" value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
             <option value="relevance">Σχετικότητα</option>
             <option value="price_asc">Τιμή Σετ 4: Χαμηλότερη</option>
             <option value="price_desc">Τιμή Σετ 4: Υψηλότερη</option>
             <option value="name">Αλφαβητικά</option>
           </select>
         </div>
+      </div>
+      <div className="catalog-search-wrap">
+        <TireFinder search={search} setSearch={setSearch} onSearch={onSearch} />
       </div>
       {chips.length > 0 && (
         <div className="active-filters">
@@ -74,6 +77,7 @@ export default function ProductsPage({
             >
               <span style={{ fontWeight: 700, fontSize: 14 }}>Φίλτρα</span>
               <button
+                aria-label="Κλείσιμο φίλτρων"
                 onClick={() => setSidebarOpen(false)}
                 style={{ background: "none", border: "none", color: "#888", fontSize: 20, cursor: "pointer" }}
               >
@@ -84,32 +88,30 @@ export default function ProductsPage({
           {renderSidebar()}
         </div>
         <div className="products-main">
+          {isPreview && <p className="catalog-preview-label">Προεπισκόπηση με ενδεικτικά προϊόντα.</p>}
           <div className="view-row">
-            <span style={{ fontSize: 13, color: "#555", marginRight: "auto" }}>
-              {filteredProducts.length} αποτελέσματα
+            <span className="catalog-count" aria-live="polite">
+              {isLoading || dataError ? "" : `${filteredProducts.length} αποτελέσματα`}
             </span>
             <button className={`view-btn ${viewMode === "grid" ? "active" : ""}`} onClick={() => setViewMode("grid")}>
-              ⊞ Grid
+              Πλέγμα
             </button>
             <button className={`view-btn ${viewMode === "list" ? "active" : ""}`} onClick={() => setViewMode("list")}>
-              ☰ Λίστα
+              Λίστα
             </button>
           </div>
           {isLoading ? (
             <div className="no-results">
-              <div className="emoji">⏳</div>
               <h2>Φορτώνεται ο κατάλογος</h2>
-              <p>Γίνεται ανάκτηση προϊόντων από το backend.</p>
+              <p>Περιμένετε λίγο για να εμφανιστούν τα προϊόντα.</p>
             </div>
           ) : dataError ? (
             <div className="no-results">
-              <div className="emoji">⚠️</div>
               <h2>Δεν ήταν δυνατή η φόρτωση</h2>
-              <p>{dataError}</p>
+              <p>Δοκιμάστε ξανά αργότερα ή καλέστε μας για διαθεσιμότητα.</p>
             </div>
           ) : filteredProducts.length === 0 ? (
             <div className="no-results">
-              <div className="emoji">🔍</div>
               <h2>Δεν βρέθηκαν ελαστικά</h2>
               <p>Δοκιμάστε να αλλάξετε τα φίλτρα.</p>
               <button className="buy-btn" style={{ marginTop: 20, padding: "9px 22px" }} onClick={clearAll}>
@@ -120,20 +122,18 @@ export default function ProductsPage({
             <div className={`products-grid ${viewMode === "list" ? "list" : ""}`}>
               {filteredProducts.map((t) => (
                 <div key={t.id} className={`product-card ${viewMode === "list" ? "lc" : ""}`}>
-                  <div className="product-img">
-                    {t.imageUrl ? (
+                  {t.imageUrl && (
+                    <div className="product-img">
                       <img
                         src={t.imageUrl}
-                        alt={`Ελαστικό αυτοκινήτου ${t.brand} ${t.name} για αλλαγή ελαστικών Αθήνα`}
+                        alt={`Ελαστικό ${t.brand} ${t.name}`}
                         className="product-thumb"
                         loading="lazy"
                         width="320"
                         height="210"
                       />
-                    ) : (
-                      "🛞"
-                    )}
-                  </div>
+                    </div>
+                  )}
                   <div className="product-info">
                     <div className="brand-tag">{t.brand}</div>
                     <div className="product-name">{t.name}</div>
@@ -152,7 +152,7 @@ export default function ProductsPage({
                       <div className="price">
                         {t.price}€ <span>/σετ 4</span>
                       </div>
-                      <button className="buy-btn">Αγορά</button>
+                      <a className="buy-btn" href={`tel:${BUSINESS_PHONE}`}>Για διαθεσιμότητα</a>
                     </div>
                   </div>
                 </div>
@@ -161,6 +161,6 @@ export default function ProductsPage({
           )}
         </div>
       </div>
-    </div>
+    </main>
   );
 }

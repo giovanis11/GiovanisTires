@@ -1,3 +1,0 @@
-User-agent: *
-Allow: /
-Sitemap: https://PASTE_DOMAIN_HERE.gr/sitemap.xml

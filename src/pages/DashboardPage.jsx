@@ -13,8 +13,6 @@ import {
   WIDTHS,
 } from "../constants/appData";
 import { optimizeImageFile } from "../utils/imageUpload";
-import SEO from "../components/SEO";
-import { seoPages } from "../constants/seoData";
 
 export default function DashboardPage({
   dashTab,
@@ -80,7 +78,6 @@ export default function DashboardPage({
 
   return (
     <div className="dash-wrap">
-      <SEO {...seoPages.dashboard} />
       <div className="dash-sidenav">
         <div className="dash-sidenav-title">
           <div className="logo" style={{ fontSize: 16, letterSpacing: 2, cursor: "default" }}>

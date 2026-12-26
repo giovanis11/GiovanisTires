@@ -1,5 +1,4 @@
-export const appStyle = `
-  @import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Outfit:wght@300;400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Outfit:wght@300;400;500;600;700;800&display=swap');
   * { margin:0; padding:0; box-sizing:border-box; }
   :root {
     --black:#0a0a0a; --red:#e8192c; --red-dark:#b50f1e; --red-soft:#fff1f2;
@@ -614,4 +613,3 @@ export const appStyle = `
     .hero-name { font-size:.62em; gap:.08em; }
     .hero-subname { letter-spacing:1px; }
   }
-`;

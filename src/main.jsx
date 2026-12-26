@@ -1,13 +1,15 @@
-import { StrictMode } from 'react'
-import { createRoot } from 'react-dom/client'
-import { HelmetProvider } from 'react-helmet-async'
-import './index.css'
-import App from './App.jsx'
+import { StrictMode } from "react";
+import { createRoot } from "react-dom/client";
+import "./index.css";
+import "./styles/catalog-admin.css";
+import "./shop.css";
+import App from "./App";
 
-createRoot(document.getElementById('root')).render(
+const root = document.getElementById("root");
+document.querySelectorAll("[data-prerender-head]").forEach((element) => element.remove());
+
+createRoot(root).render(
   <StrictMode>
-    <HelmetProvider>
-      <App />
-    </HelmetProvider>
+    <App />
   </StrictMode>,
-)
+);

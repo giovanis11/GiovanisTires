@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from "react";
-import { appStyle } from "./styles/appStyle";
 import {
   addCustomBrandToStorage,
   BLANK,
@@ -11,12 +10,17 @@ import {
   serializeProductForm,
 } from "./constants/appData";
 import Header from "./components/layout/Header";
+import Footer from "./components/layout/Footer";
+import PageMetadata from "./components/SEO";
+import { pagePaths } from "./constants/seoData";
+import { catalogHref, readCatalogSearch } from "./constants/catalogSearch";
 import PasswordGate from "./components/overlays/PasswordGate";
 import Toast from "./components/overlays/Toast";
 import DeleteConfirmModal from "./components/overlays/DeleteConfirmModal";
 import EditTireModal from "./components/overlays/EditTireModal";
 import ProductsSidebar from "./components/products/ProductsSidebar";
 import HomePage from "./pages/HomePage";
+import GuidePage from "./pages/GuidePage";
 import ProductsPage from "./pages/ProductsPage";
 import DashboardPage from "./pages/DashboardPage";
 import { isSupabaseConfigured } from "./lib/supabase";
@@ -24,11 +28,21 @@ import { createProduct, deleteProduct, listProducts, updateProduct, uploadProduc
 
 const DASHBOARD_UNLOCK_KEY = "giovanis-tires.dashboard-unlocked";
 const configuredAdminPassword = import.meta.env.VITE_ADMIN_PASSWORD || "2003";
-const pageToPath = { home: "/", products: "/products" };
-const getInitialPage = () => {
-  if (typeof window === "undefined") return "home";
-  return window.location.pathname === "/products" ? "products" : "home";
+const isOfflinePreview = typeof window !== "undefined" && window.location.protocol === "file:";
+const useLiveCatalog = isSupabaseConfigured && !isOfflinePreview;
+const getLocation = () => isOfflinePreview
+  ? new URL(window.location.hash.slice(1) || "/", "https://preview.invalid")
+  : window.location;
+const pageFor = (pathname) => {
+  const path = pathname.replace(/\/$/, "") || "/";
+  return Object.keys(pagePaths).find((key) => pagePaths[key] === path) || "home";
 };
+const defaultFilters = {
+  brands: [], types: [], priceMin: 0, priceMax: PRICE_FILTER_MAX,
+  widths: [], rims: [], fuel: [], wet: [], speed: [], maxNoise: 75,
+};
+const initialCatalog = () => readCatalogSearch(typeof window === "undefined" ? "" : getLocation().search);
+const getInitialPage = () => typeof window === "undefined" ? "home" : pageFor(getLocation().pathname);
 const normalizeRimValue = (value) => String(value ?? "").trim().replace(/^R/i, "");
 const normalizeTireType = (value) => (value === "Καλοκαιρινό" ? "Θερινό" : value);
 const normalizeTireRecord = (tire) => ({ ...tire, type: normalizeTireType(tire.type) });
@@ -60,11 +74,11 @@ const normalizeTireInput = (values, imageUrl) => ({
   imageUrl: imageUrl || "",
 });
 
-export default function App() {
-  const [page, setPage] = useState(getInitialPage);
+export default function App({ initialPage, prerender = false }) {
+  const [page, setPage] = useState(() => initialPage || getInitialPage());
   const [dashTab, setDashTab] = useState("overview");
-  const [tires, setTires] = useState(() => (isSupabaseConfigured ? [] : INITIAL_TIRES.map(normalizeTireRecord)));
-  const [productsLoading, setProductsLoading] = useState(isSupabaseConfigured);
+  const [tires, setTires] = useState(() => (useLiveCatalog ? [] : INITIAL_TIRES.map(normalizeTireRecord)));
+  const [productsLoading, setProductsLoading] = useState(useLiveCatalog);
   const [dataError, setDataError] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -80,23 +94,12 @@ export default function App() {
     return window.sessionStorage.getItem(DASHBOARD_UNLOCK_KEY) === "true";
   });
 
-  const [search, setSearch] = useState({ width: "", aspect: "", rim: "" });
-  const [activeSearch, setActiveSearch] = useState(null);
+  const [activeSearch, setActiveSearch] = useState(() => initialCatalog().dimensions);
+  const [search, setSearch] = useState(activeSearch);
   const [viewMode, setViewMode] = useState("grid");
   const [sortBy, setSortBy] = useState("relevance");
   const [brandSearch, setBrandSearch] = useState("");
-  const [filters, setFilters] = useState({
-    brands: [],
-    types: [],
-    priceMin: 0,
-    priceMax: PRICE_FILTER_MAX,
-    widths: [],
-    rims: [],
-    fuel: [],
-    wet: [],
-    speed: [],
-    maxNoise: 75,
-  });
+  const [filters, setFilters] = useState(() => ({ ...defaultFilters, types: initialCatalog().types }));
 
   const [form, setForm] = useState(() => loadProductFormFromStorage());
   const [customBrands, setCustomBrands] = useState(() => loadCustomBrandsFromStorage());
@@ -110,24 +113,61 @@ export default function App() {
   const [dimApplied, setDimApplied] = useState(null);
   const [openBrands, setOpenBrands] = useState({});
 
-  const navigateToPage = (nextPage) => {
+  const navigateTo = (href, keepCatalogFilters = false) => {
+    const url = new URL(href, window.location.origin === "null" ? "https://preview.invalid" : window.location.origin);
+    const nextPage = pageFor(url.pathname);
+    const nextPath = url.pathname + url.search + url.hash;
+    const current = getLocation();
+    if (nextPath !== current.pathname + current.search + current.hash) {
+      window.history.pushState(null, "", isOfflinePreview ? "#" + nextPath : nextPath);
+    }
+
     setPage(nextPage);
+    if (nextPage === "products") {
+      const { dimensions, types } = readCatalogSearch(url.search);
+      setActiveSearch(dimensions);
+      setSearch(dimensions);
+      setFilters((current) => ({ ...(keepCatalogFilters ? current : defaultFilters), types }));
+      if (!keepCatalogFilters) setBrandSearch("");
+    }
     setMenuOpen(false);
+    setSidebarOpen(false);
+    if (url.hash) {
+      window.requestAnimationFrame(() => document.getElementById(url.hash.slice(1))?.scrollIntoView());
+    } else {
+      window.scrollTo({ top: 0, behavior: "instant" });
+    }
+  };
 
-    const nextPath = pageToPath[nextPage];
-    if (!nextPath || typeof window === "undefined" || window.location.pathname === nextPath) return;
+  const onNavigate = (event) => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    navigateTo(event.currentTarget.getAttribute("href"));
+  };
 
-    window.history.pushState({ page: nextPage }, "", nextPath);
+  const onSearch = (event) => {
+    event.preventDefault();
+    const inCatalog = page === "products";
+    navigateTo(catalogHref(search, inCatalog ? filters.types : []), inCatalog);
+  };
+
+  const replaceCatalogAddress = (dimensions, types) => {
+    const path = catalogHref(dimensions, types);
+    window.history.replaceState(null, "", isOfflinePreview ? "#" + path : path);
+  };
+
+  const updateCatalogDimensions = (dimensions) => {
+    setActiveSearch(dimensions);
+    setSearch(dimensions);
+    replaceCatalogAddress(dimensions, filters.types);
   };
 
   const toggleBrand = (brand) => setOpenBrands((state) => ({ ...state, [brand]: !state[brand] }));
   const toggle = (key, value) => {
-    setFilters((current) => ({
-      ...current,
-      [key]: current[key].includes(value)
-        ? current[key].filter((item) => item !== value)
-        : [...current[key], value],
-    }));
+    const selected = filters[key];
+    const next = selected.includes(value) ? selected.filter((item) => item !== value) : [...selected, value];
+    setFilters((current) => ({ ...current, [key]: next }));
+    if (key === "types") replaceCatalogAddress(activeSearch, next);
   };
   const setF = (key, value) => setForm((current) => ({ ...current, [key]: value }));
 
@@ -147,7 +187,20 @@ export default function App() {
   useEffect(() => {
     if (typeof window === "undefined") return;
 
-    const handlePopState = () => setPage(getInitialPage());
+    const initialHash = getLocation().hash;
+    if (initialHash) document.getElementById(initialHash.slice(1))?.scrollIntoView();
+
+    const handlePopState = () => {
+      const location = getLocation();
+      setPage(pageFor(location.pathname));
+      const { dimensions, types } = readCatalogSearch(location.search);
+      setActiveSearch(dimensions);
+      setSearch(dimensions);
+      setFilters({ ...defaultFilters, types });
+      setBrandSearch("");
+      setMenuOpen(false);
+      setSidebarOpen(false);
+    };
     window.addEventListener("popstate", handlePopState);
     return () => window.removeEventListener("popstate", handlePopState);
   }, []);
@@ -164,7 +217,7 @@ export default function App() {
   }, [dashboardUnlocked]);
 
   useEffect(() => {
-    if (!isSupabaseConfigured) {
+    if (!useLiveCatalog) {
       setProductsLoading(false);
       setTires(INITIAL_TIRES.map(normalizeTireRecord));
       setDataError("");
@@ -203,7 +256,7 @@ export default function App() {
   }, []);
 
   const handleDashClick = () => {
-    if (!isSupabaseConfigured) {
+    if (!useLiveCatalog) {
       showToast("Το dashboard θέλει Supabase", "Συμπλήρωσε πρώτα τα env vars και το schema.");
       setMenuOpen(false);
       return;
@@ -211,6 +264,7 @@ export default function App() {
 
     if (dashboardUnlocked) {
       setPage("dashboard");
+      window.scrollTo({ top: 0, behavior: "instant" });
       setMenuOpen(false);
       return;
     }
@@ -240,6 +294,7 @@ export default function App() {
       setDashboardUnlocked(true);
       setShowPwGate(false);
       setPage("dashboard");
+      window.scrollTo({ top: 0, behavior: "instant" });
       setAuthPassword("");
       showToast("Συνδέθηκες επιτυχώς", "Το dashboard ξεκλείδωσε.");
     } catch (error) {
@@ -253,7 +308,7 @@ export default function App() {
 
   const handleSignOut = async () => {
     setDashboardUnlocked(false);
-    navigateToPage("home");
+    navigateTo(pagePaths.home);
     showToast("Αποσυνδέθηκες", "Το dashboard έκλεισε.");
   };
 
@@ -290,7 +345,7 @@ export default function App() {
 
   const handleAdd = async () => {
     if (!validate()) return;
-    if (!isSupabaseConfigured) {
+    if (!useLiveCatalog) {
       showToast("Το backend δεν είναι έτοιμο", "Βάλε Supabase env vars και τρέξε το schema.");
       return;
     }
@@ -418,9 +473,9 @@ export default function App() {
   }, [tires]);
 
   const chips = [];
-  if (normalizedActiveSearch?.width) chips.push({ label: `Πλάτος ${normalizedActiveSearch.width}`, clear: () => setActiveSearch((current) => ({ ...current, width: "" })) });
-  if (normalizedActiveSearch?.aspect) chips.push({ label: `Ύψος ${normalizedActiveSearch.aspect}`, clear: () => setActiveSearch((current) => ({ ...current, aspect: "" })) });
-  if (normalizedActiveSearch?.rim) chips.push({ label: `R${normalizedActiveSearch.rim}`, clear: () => setActiveSearch((current) => ({ ...current, rim: "" })) });
+  if (normalizedActiveSearch?.width) chips.push({ label: `Πλάτος ${normalizedActiveSearch.width}`, clear: () => updateCatalogDimensions({ ...activeSearch, width: "" }) });
+  if (normalizedActiveSearch?.aspect) chips.push({ label: `Προφίλ ${normalizedActiveSearch.aspect}`, clear: () => updateCatalogDimensions({ ...activeSearch, aspect: "" }) });
+  if (normalizedActiveSearch?.rim) chips.push({ label: `R${normalizedActiveSearch.rim}`, clear: () => updateCatalogDimensions({ ...activeSearch, rim: "" }) });
   filters.brands.forEach((brand) => chips.push({ label: brand, clear: () => toggle("brands", brand) }));
   filters.types.forEach((type) => chips.push({ label: type, clear: () => toggle("types", type) }));
   filters.widths.forEach((width) => chips.push({ label: `${width}mm`, clear: () => toggle("widths", width) }));
@@ -439,23 +494,19 @@ export default function App() {
   }
 
   const clearAll = () => {
-    setFilters({
-      brands: [],
-      types: [],
-      priceMin: 0,
-      priceMax: PRICE_FILTER_MAX,
-      widths: [],
-      rims: [],
-      fuel: [],
-      wet: [],
-      speed: [],
-      maxNoise: 75,
-    });
-    setActiveSearch(null);
+    const { dimensions } = readCatalogSearch("");
+    setFilters(defaultFilters);
+    setBrandSearch("");
+    setActiveSearch(dimensions);
+    setSearch(dimensions);
+    replaceCatalogAddress(dimensions, []);
   };
 
   const searchLabel = normalizedActiveSearch
-    ? [normalizedActiveSearch.width, normalizedActiveSearch.aspect, normalizedActiveSearch.rim].filter(Boolean).join("/")
+    ? [
+        [normalizedActiveSearch.width, normalizedActiveSearch.aspect].filter(Boolean).join("/"),
+        normalizedActiveSearch.rim && `R${normalizedActiveSearch.rim}`,
+      ].filter(Boolean).join(" ")
     : "";
   const filtBrands = [...new Set(tires.map((tire) => tire.brand))]
     .sort()
@@ -521,7 +572,13 @@ export default function App() {
 
   return (
     <>
-      <style>{appStyle}</style>
+      {!prerender && <PageMetadata page={page} />}
+      <a className="shop-skip" href="#main-content" onClick={(event) => {
+        event.preventDefault();
+        const main = document.getElementById("main-content");
+        main?.setAttribute("tabindex", "-1");
+        main?.focus();
+      }}>Μετάβαση στο περιεχόμενο</a>
 
       <PasswordGate
         show={showPwGate}
@@ -555,47 +612,18 @@ export default function App() {
         isSaving={isSaving}
       />
 
-      <Header
-        page={page}
-        menuOpen={menuOpen}
-        setMenuOpen={setMenuOpen}
-        setPage={navigateToPage}
-        handleDashClick={handleDashClick}
-      />
-
-      {!isSupabaseConfigured && (
-        <div
-          style={{
-            margin: "18px 22px 0",
-            padding: "14px 16px",
-            background: "#111",
-            border: "1px solid #2a2a2a",
-            borderRadius: 12,
-            color: "#d4d4d4",
-            fontSize: 14,
-          }}
-        >
-          Demo mode: το site δείχνει sample προϊόντα τοπικά. Για live backend βάλε τα `VITE_SUPABASE_URL`,
-          `VITE_SUPABASE_ANON_KEY` και τρέξε το SQL από τον φάκελο `supabase/`.
-        </div>
-      )}
-
-      {page === "home" && (
-        <HomePage
-          tiresLength={tires.length}
-          search={search}
-          setSearch={setSearch}
-            setActiveSearch={setActiveSearch}
-            setPage={navigateToPage}
-            isLoading={productsLoading}
-          />
-      )}
+      <Header page={page} menuOpen={menuOpen} setMenuOpen={setMenuOpen} setPage={(key) => navigateTo(pagePaths[key])} handleDashClick={handleDashClick} />
+      {page === "home" && <HomePage tiresLength={tires.length} isLoading={productsLoading} setPage={(key) => navigateTo(pagePaths[key])} search={search} setSearch={setSearch} onSearch={onSearch} onNavigate={onNavigate} />}
+      {page === "guide" && <GuidePage onNavigate={onNavigate} />}
 
       {page === "products" && (
         <ProductsPage
-            searchLabel={searchLabel}
-            setPage={navigateToPage}
-            chips={chips}
+          searchLabel={searchLabel}
+          search={search}
+          setSearch={setSearch}
+          onSearch={onSearch}
+          onNavigate={onNavigate}
+          chips={chips}
           filteredProducts={filteredProducts}
           sortBy={sortBy}
           setSortBy={setSortBy}
@@ -607,6 +635,7 @@ export default function App() {
           clearAll={clearAll}
           isLoading={productsLoading}
           dataError={dataError}
+          isPreview={!useLiveCatalog}
         />
       )}
 
@@ -645,6 +674,7 @@ export default function App() {
           onSignOut={handleSignOut}
         />
       )}
+      {page !== "home" && <Footer onNavigate={onNavigate} onAdmin={handleDashClick} />}
     </>
   );
 }
